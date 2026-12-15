@@ -256,11 +256,55 @@
     },
 
     /**
+     * Structure table view that owns Craft’s native collapse/expand helpers.
+     *
+     * @param {Craft.BaseElementIndex} index
+     * @returns {Object|null}
+     * @private
+     */
+    _getStructureView: function (index) {
+      const view = index && index.view ? index.view : null;
+      if (
+        view &&
+        typeof view._collapseElement === 'function' &&
+        typeof view._expandElement === 'function'
+      ) {
+        return view;
+      }
+      return null;
+    },
+
+    /**
+     * Sort structure toggle buttons shallowest-first so parent collapses
+     * remove descendants before we touch them.
+     *
+     * @param {HTMLElement[]} toggles
+     * @returns {HTMLElement[]}
+     * @private
+     */
+    _sortTogglesByLevel: function (toggles) {
+      return toggles.slice().sort(function (a, b) {
+        const aLevel = parseInt($(a).closest('tr').data('level'), 10) || 0;
+        const bLevel = parseInt($(b).closest('tr').data('level'), 10) || 0;
+        return aLevel - bLevel;
+      });
+    },
+
+    /**
+     * Collapse/expand via Craft’s table-view helpers so rows update in place
+     * (same as clicking a native structure chevron — no full index reload).
+     *
      * @param {Craft.BaseElementIndex} index
      * @param {jQuery} $btn
      * @private
      */
     _toggleAll: function (index, $btn) {
+      const view = this._getStructureView(index);
+      const $table = this._getTable(index);
+      if (!view || !$table) {
+        return;
+      }
+
       if (!index.instanceState) {
         index.instanceState = {};
       }
@@ -268,28 +312,51 @@
       const shouldCollapse = !$btn.hasClass('is-collapsed');
 
       if (shouldCollapse) {
-        const ids = this._parentIdsWithChildren(index);
-        // Also keep any already-collapsed IDs that may not be in the DOM
-        const existing = index.instanceState.collapsedElementIds || [];
-        index.instanceState.collapsedElementIds = Array.from(
-          new Set(existing.concat(ids))
+        const toggles = this._sortTogglesByLevel(
+          $table.find('button.toggle.expanded').get()
         );
-      } else {
-        index.instanceState.collapsedElementIds = [];
-      }
 
-      index.setInstanceState(
-        'collapsedElementIds',
-        index.instanceState.collapsedElementIds
-      );
+        for (let i = 0; i < toggles.length; i++) {
+          const el = toggles[i];
+          if (!document.contains(el)) {
+            continue;
+          }
+          const $toggle = $(el);
+          if ($toggle.hasClass('expanded')) {
+            view._collapseElement($toggle);
+          }
+        }
+      } else {
+        const $collapsed = $table.find('button.toggle:not(.expanded)');
+        const visibleIds = [];
+
+        $collapsed.each(function () {
+          const id = parseInt($(this).closest('tr').data('id'), 10);
+          if (!Number.isNaN(id)) {
+            visibleIds.push(id);
+          }
+        });
+
+        // Drop nested collapsed IDs that aren’t in the DOM so expands load
+        // fully open branches (native expand only fetches when the id is listed).
+        index.instanceState.collapsedElementIds = visibleIds.slice();
+        index.setInstanceState(
+          'collapsedElementIds',
+          index.instanceState.collapsedElementIds
+        );
+
+        $collapsed.each(function () {
+          if (document.contains(this)) {
+            view._expandElement($(this));
+          }
+        });
+      }
 
       $btn.toggleClass('is-collapsed', shouldCollapse);
       const label = shouldCollapse
         ? Craft.t('structure-fold', 'Unfold All Entries')
         : Craft.t('structure-fold', 'Fold All Entries');
       $btn.attr('title', label).attr('aria-label', label);
-
-      index.updateElements();
     },
   };
 

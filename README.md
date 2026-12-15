@@ -4,8 +4,8 @@ Collapse or expand all nested entries on Craft CMS Structure section indexes in 
 
 ## Requirements
 
-- Craft CMS 5.0.0 or later
-- PHP 8.2 or later
+- Craft CMS 4.0.0 or 5.0.0 or later
+- PHP 8.0.2 or later
 
 ## Installation
 
