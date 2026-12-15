@@ -1,5 +1,10 @@
 # Release Notes for Structure Fold
 
+## 0.9.0 - 2026-12-15
+
+- Added Craft CMS 6 beta compatibility (requires `craftcms/yii2-adapter`)
+- Craft 6 Vue structure table: fold control in the expand/collapse column
+
 ## 0.1.1 - 2026-12-15
 
 - Added Craft CMS 4 compatibility (`^4.0.0|^5.0.0`)

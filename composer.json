@@ -2,7 +2,7 @@
   "name": "helloswish/craft-structure-fold",
   "description": "Collapse and expand all structure entries from the Craft CP entries index.",
   "type": "craft-plugin",
-  "version": "0.1.1",
+  "version": "0.9.0",
   "keywords": [
     "craft",
     "cms",
@@ -26,7 +26,10 @@
   ],
   "require": {
     "php": "^8.0.2",
-    "craftcms/cms": "^4.0.0|^5.0.0"
+    "craftcms/cms": "^4.0.0|^5.0.0|^6.0.0-beta.1"
+  },
+  "suggest": {
+    "craftcms/yii2-adapter": "Required when running Structure Fold on Craft CMS 6 (Yii2 compatibility layer)."
   },
   "autoload": {
     "psr-4": {

@@ -65,3 +65,17 @@ body.rtl .tableview thead th .structure-fold-btn.is-collapsed:before,
 body.rtl .structure-fold-btn.is-collapsed:before {
   transform: rotate(135deg);
 }
+
+/* Craft 6: sit in the dedicated structure expand/collapse header column */
+th.cp-table-cell--structure {
+  position: relative;
+}
+
+th.cp-table-cell--structure .structure-fold-btn {
+  position: relative !important;
+  inset: auto !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  margin-inline: auto !important;
+}

@@ -3,15 +3,34 @@
   'use strict';
 
   const BTN_CLASS = 'structure-fold-btn';
+  const CRAFT6_TOGGLE = '.cp-table-structure-toggle';
+  const CRAFT6_HEADER = 'th.cp-table-cell--structure';
 
   /**
    * CP helper that adds collapse/expand-all on Structure entry indexes.
+   *
+   * Craft 4/5: Garnish BaseElementIndex + button.toggle
+   * Craft 6: Vue cp-table + craft-button.cp-table-structure-toggle
    */
   const StructureFold = {
     /**
-     * Boot listeners against Craft element indexes.
+     * Boot listeners for Craft 4/5 and Craft 6 indexes.
      */
     init: function () {
+      this._initLegacy();
+      this._initCraft6();
+    },
+
+    /**
+     * Craft 4/5 element indexes (Garnish).
+     *
+     * @private
+     */
+    _initLegacy: function () {
+      if (typeof Craft === 'undefined' || typeof Craft.BaseElementIndex === 'undefined') {
+        return;
+      }
+
       const self = this;
 
       Garnish.on(Craft.BaseElementIndex, 'afterInit', function (ev) {
@@ -25,6 +44,248 @@
       if (typeof Craft.elementIndex !== 'undefined' && Craft.elementIndex) {
         this._bindIndex(Craft.elementIndex);
       }
+    },
+
+    /**
+     * Craft 6 Vue structure table — watch the DOM for the structure column.
+     *
+     * @private
+     */
+    _initCraft6: function () {
+      const self = this;
+      let timer = null;
+
+      const schedule = function () {
+        if (timer) {
+          clearTimeout(timer);
+        }
+        timer = setTimeout(function () {
+          self._mountCraft6();
+        }, 50);
+      };
+
+      schedule();
+
+      if (typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver(schedule);
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+
+      document.addEventListener('inertia:finish', schedule);
+      document.addEventListener('inertia:success', schedule);
+    },
+
+    /**
+     * @returns {boolean}
+     * @private
+     */
+    _isCraft6StructureView: function () {
+      return Boolean(
+        document.querySelector(CRAFT6_HEADER) &&
+          document.querySelector(CRAFT6_TOGGLE)
+      );
+    },
+
+    /**
+     * Mount / refresh the Craft 6 fold control in the structure header column.
+     *
+     * @private
+     */
+    _mountCraft6: function () {
+      if (!this._isCraft6StructureView()) {
+        $(CRAFT6_HEADER)
+          .find('.' + BTN_CLASS)
+          .remove();
+        return;
+      }
+
+      const $th = $(CRAFT6_HEADER).first();
+      if (!$th.length) {
+        return;
+      }
+
+      let $btn = $th.children('.' + BTN_CLASS).first();
+      if (!$btn.length) {
+        $th.find('.' + BTN_CLASS).remove();
+        $btn = this._createButton();
+        $th.append($btn);
+
+        const activate = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this._toggleAllCraft6($btn);
+        };
+
+        $btn.on('mousedown', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+        });
+        $btn.on('click', activate);
+        $btn.on('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            activate(ev);
+          }
+        });
+      }
+
+      this._syncCraft6Button($btn);
+    },
+
+    /**
+     * @returns {jQuery}
+     * @private
+     */
+    _createButton: function () {
+      return $(
+        '<span class="' +
+          BTN_CLASS +
+          '" role="button" tabindex="0" title="' +
+          Craft.t('structure-fold', 'Fold All Entries') +
+          '" aria-label="' +
+          Craft.t('structure-fold', 'Fold All Entries') +
+          '"></span>'
+      );
+    },
+
+    /**
+     * @param {HTMLElement} el
+     * @returns {number}
+     * @private
+     */
+    _craft6RowLevel: function (el) {
+      const $row = $(el).closest('tr');
+      const fromVar = parseInt(
+        $row.css('--structure-level') ||
+          $row[0].style.getPropertyValue('--structure-level'),
+        10
+      );
+      if (!Number.isNaN(fromVar) && fromVar > 0) {
+        return fromVar;
+      }
+      return parseInt($row.data('level'), 10) || 0;
+    },
+
+    /**
+     * @param {HTMLElement[]} toggles
+     * @returns {HTMLElement[]}
+     * @private
+     */
+    _sortCraft6TogglesByLevel: function (toggles) {
+      const self = this;
+      return toggles.slice().sort(function (a, b) {
+        return self._craft6RowLevel(a) - self._craft6RowLevel(b);
+      });
+    },
+
+    /**
+     * @returns {Promise<void>}
+     * @private
+     */
+    _waitCraft6Idle: function () {
+      const self = this;
+      return new Promise(function (resolve) {
+        let tries = 0;
+        const tick = function () {
+          const pending = document.querySelector(
+            CRAFT6_TOGGLE + '[action-state="pending"]'
+          );
+          // craft-button may expose loading via a property while Inertia merges
+          const loadingToggle = [...document.querySelectorAll(CRAFT6_TOGGLE)].some(
+            function (el) {
+              return el.loading === true;
+            }
+          );
+          if ((!pending && !loadingToggle) || tries > 40) {
+            resolve();
+            return;
+          }
+          tries++;
+          setTimeout(tick, 50);
+        };
+        tick();
+      });
+    },
+
+    /**
+     * @param {jQuery} $btn
+     * @private
+     */
+    _syncCraft6Button: function ($btn) {
+      if (!$btn || !$btn.length) {
+        return;
+      }
+
+      const expanded = document.querySelectorAll(
+        CRAFT6_TOGGLE + '[aria-expanded="true"]'
+      ).length;
+      const collapsed = document.querySelectorAll(
+        CRAFT6_TOGGLE + '[aria-expanded="false"]'
+      ).length;
+      const fullyCollapsed = collapsed > 0 && expanded === 0;
+
+      $btn.toggleClass('is-collapsed', fullyCollapsed);
+      const label = fullyCollapsed
+        ? Craft.t('structure-fold', 'Unfold All Entries')
+        : Craft.t('structure-fold', 'Fold All Entries');
+      $btn.attr('title', label).attr('aria-label', label);
+    },
+
+    /**
+     * Drive Craft 6’s native structure toggles (Inertia partial reloads).
+     *
+     * @param {jQuery} $btn
+     * @private
+     */
+    _toggleAllCraft6: function ($btn) {
+      const self = this;
+      const shouldCollapse = !$btn.hasClass('is-collapsed');
+
+      $btn.toggleClass('is-collapsed', shouldCollapse);
+      const label = shouldCollapse
+        ? Craft.t('structure-fold', 'Unfold All Entries')
+        : Craft.t('structure-fold', 'Fold All Entries');
+      $btn.attr('title', label).attr('aria-label', label);
+
+      const run = async function () {
+        if (shouldCollapse) {
+          const toggles = self._sortCraft6TogglesByLevel([
+            ...document.querySelectorAll(
+              CRAFT6_TOGGLE + '[aria-expanded="true"]'
+            ),
+          ]);
+
+          for (let i = 0; i < toggles.length; i++) {
+            const el = toggles[i];
+            if (!document.contains(el)) {
+              continue;
+            }
+            if (el.getAttribute('aria-expanded') === 'true') {
+              el.click();
+              await self._waitCraft6Idle();
+            }
+          }
+        } else {
+          for (let i = 0; i < 40; i++) {
+            await self._waitCraft6Idle();
+            const collapsed = [
+              ...document.querySelectorAll(
+                CRAFT6_TOGGLE + '[aria-expanded="false"]'
+              ),
+            ];
+            if (!collapsed.length) {
+              break;
+            }
+            collapsed[0].click();
+            await new Promise(function (r) {
+              setTimeout(r, 80);
+            });
+          }
+        }
+
+        self._syncCraft6Button($btn);
+      };
+
+      run();
     },
 
     /**
@@ -122,15 +383,7 @@
 
       // Use a span (not a nested button) so Craft's sort <button> stays valid
       // and thead cell height matches neighboring columns.
-      const $btn = $(
-        '<span class="' +
-          BTN_CLASS +
-          '" role="button" tabindex="0" title="' +
-          Craft.t('structure-fold', 'Fold All Entries') +
-          '" aria-label="' +
-          Craft.t('structure-fold', 'Fold All Entries') +
-          '"></span>'
-      );
+      const $btn = this._createButton();
 
       const $sortBtn = $th.children('button').first();
       const $host = $sortBtn.length ? $sortBtn : $th;
@@ -204,11 +457,8 @@
       const ids = [];
       $table.find('tbody tr[data-id]').each(function () {
         const $row = $(this);
-        if ($row.find('> th button.toggle, > td button.toggle').length || $row.find('button.toggle').first().length) {
-          // Only rows that currently expose a toggle (have descendants)
-          if ($row.find('button.toggle').length) {
-            ids.push(parseInt($row.data('id'), 10));
-          }
+        if ($row.find('button.toggle').length) {
+          ids.push(parseInt($row.data('id'), 10));
         }
       });
 
