@@ -8,7 +8,7 @@ use craft\web\assets\cp\CpAsset;
 /**
  * Structure Fold CP asset bundle
  *
- * @author Hello Swish
+ * @author Swish Digital
  * @since 1.0.0
  */
 class StructureFoldAsset extends AssetBundle

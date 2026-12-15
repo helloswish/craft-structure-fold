@@ -1,5 +1,13 @@
 # Release Notes for Structure Fold
 
+## 1.0.0 - 2026-12-15
+
+- First stable release for Craft CMS 4 and 5
+- Adopted the Craft commercial license
+- Added Plugin Store `changelogUrl`
+- Plugin Store listing copy, icon, and demo video
+- Narrowed the published Composer constraint to Craft CMS 4 and 5 (Craft 6 remains beta / not sold yet)
+
 ## 0.9.0 - 2026-12-15
 
 - Added Craft CMS 6 beta compatibility (requires `craftcms/yii2-adapter`)

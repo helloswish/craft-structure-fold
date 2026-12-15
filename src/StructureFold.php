@@ -11,7 +11,7 @@ use helloswish\structurefold\web\assets\structurefold\StructureFoldAsset;
  *
  * Adds a collapse/expand-all control to Structure section entry indexes in the CP.
  *
- * @author Hello Swish
+ * @author Swish Digital
  * @since 0.1.0
  */
 class StructureFold extends Plugin
