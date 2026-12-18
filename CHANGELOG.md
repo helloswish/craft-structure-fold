@@ -1,5 +1,11 @@
 # Release Notes for Structure Fold
 
+## 2.0.0-beta.1 - 2026-12-18
+
+- Native Craft CMS 6 support (extends `CraftCms\Cms\Plugin\Plugin`, requires PHP 8.5+)
+- Dropped `craftcms/yii2-adapter` and jQuery dependencies
+- Uses Craft 6’s native CP asset publishing (`$styles` / `$scripts`) with vanilla JS
+
 ## 1.0.0 - 2026-12-15
 
 - First stable release for Craft CMS 4 and 5
